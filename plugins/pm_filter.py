@@ -147,7 +147,7 @@ async def next_page(bot, query):
             ]
             for file in files
         ]
-			btn.insert(0,
+        btn.insert(0,
                 [ 
                     InlineKeyboardButton("Select Quality", callback_data=f"qualities#{key}#0"),
                     InlineKeyboardButton("Select Season",  callback_data=f"seasons#{key}#0")
