@@ -136,14 +136,17 @@ async def next_page(bot, query):
         temp.SHORT[query.from_user.id] = query.message.chat.id
         settings = await get_settings(query.message.chat.id)
         if settings.get('button'):
-            btn = [
-                [
-                    InlineKeyboardButton(
-                        text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
-                    ),
-                ]
-                for file in files
+                    btn = [
+            [
+                InlineKeyboardButton(
+                    text=f"{silent_size(file.file_size)}| {clean_filename(file.file_name)}", callback_data=f'files#{file.file_id}'
+                ),
+                InlineKeyboardButton(
+                    text="ℹ️ Info", callback_data=f'info#{file.file_id}'
+                )
             ]
+            for file in files
+        ]
             btn.insert(0, 
                 [ 
                     InlineKeyboardButton("Select Quality", callback_data=f"qualities#{key}#0"),
