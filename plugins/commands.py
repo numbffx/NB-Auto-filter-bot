@@ -1050,6 +1050,8 @@ async def mediainfo_real(client, query):
             async with aiohttp.ClientSession() as s:
                 async with s.get(f"https://api.telegram.org/bot{bot_token}/getFile?file_id={file_id}") as r:
                     j = await r.json()
+                    if "result" not in j:
+                        return await query.message.reply_text(f"Telegram getFile failed: {j}")
                     file_path = j["result"]["file_path"]
                 url = f"https://api.telegram.org/file/bot{bot_token}/{file_path}"
                 # 2. Download ONLY first 12 MB - not full file
