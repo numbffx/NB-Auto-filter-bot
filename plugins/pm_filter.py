@@ -138,9 +138,9 @@ async def next_page(bot, query):
         if settings.get('button'):
             btn = [
                 [
-                InlineKeyboardButton(
-                    text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
-                ),
+                    InlineKeyboardButton(
+                        text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
+                    ),
                 ]
                 for file in files
             ]
@@ -329,9 +329,9 @@ async def filter_qualities_cb_handler(client: Client, query: CallbackQuery):
         if settings.get('button'):
             btn = [
                 [
-                InlineKeyboardButton(
-                    text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
-                ),
+                    InlineKeyboardButton(
+                        text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
+                    ),
                 ]
                 for file in files
             ]
@@ -478,9 +478,9 @@ async def filter_languages_cb_handler(client: Client, query: CallbackQuery):
         if settings.get('button'):
             btn = [
                 [
-                InlineKeyboardButton(
-                    text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
-                ),
+                    InlineKeyboardButton(
+                        text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
+                    ),
                 ]
                 for file in files
             ]
@@ -626,9 +626,9 @@ async def filter_season_cb_handler(client: Client, query: CallbackQuery):
         if settings.get('button'):
             btn = [
                 [
-                InlineKeyboardButton(
-                    text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
-                ),
+                    InlineKeyboardButton(
+                        text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
+                    ),
                 ]
                 for file in files
             ]
@@ -1929,9 +1929,9 @@ async def auto_filter(client, msg, spoll=False):
     if settings.get('button'):
         btn = [
             [
-            InlineKeyboardButton(
-                text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
-            ),
+                InlineKeyboardButton(
+                    text=f"{silent_size(file.file_size)}| {extract_tag(file.file_name)} {clean_filename(file.file_name)}", callback_data=f'file#{file.file_id}'
+                ),
             ]
             for file in files
         ]
@@ -2145,17 +2145,3 @@ async def advantage_spell_chok(client, message):
         await message.delete()
     except:
         pass
-@Client.on_callback_query(filters.regex(r"^mediainfo#"))
-async def mediainfo_cb_handler(client, query):
-    try:
-        _, file_id = query.data.split("#")
-        files = await get_file_details(file_id)
-        if not files:
-            return await query.answer("File not found in DB. Re-index it.", show_alert=True)
-        file = files[0]
-        info = getattr(file, 'media_info', None)
-        if not info:
-            info = f"📁 File Name: {file.file_name}\n📦 File Size: {file.file_size} bytes\nℹ️ MediaInfo not saved for old file.\nPlease re-index this channel once."
-        await query.answer(f"🎬 MEDIA INFO\n\n{info}", show_alert=True)
-    except Exception as e:
-        await query.answer(f"Error: {e}", show_alert=True)
