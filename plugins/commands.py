@@ -281,7 +281,8 @@ InlineKeyboardButton('+ ADD ME TO YOUR GROUP +', url=f'http://telegram.me/{temp.
                 ]
             else:
                 btn = [
-                    [InlineKeyboardButton('𝖴𝗉𝖽𝖺𝗍𝖾 𝖢𝗁𝖺𝗇𝗇𝖾𝗅', url=UPDATE_CHANNEL_LNK)]
+                    [InlineKeyboardButton('𝖴𝗉𝖽𝖺𝗍𝖾 𝖢𝗁𝖺𝗇𝗇𝖾𝗅', url=UPDATE_CHANNEL_LNK)],
+                    [InlineKeyboardButton('📊 MediaInfo', callback_data='mediainfo')]
                 ]
             msg = await client.send_cached_media(
                 chat_id=message.from_user.id,
@@ -312,7 +313,8 @@ InlineKeyboardButton('+ ADD ME TO YOUR GROUP +', url=f'http://telegram.me/{temp.
                 ]
             else:
                 btn = [
-                    [InlineKeyboardButton('𝖴𝗉𝖽𝖺𝗍𝖾 𝖢𝗁𝖺𝗇𝗇𝖾𝗅', url=UPDATE_CHANNEL_LNK)]
+                    [InlineKeyboardButton('𝖴𝗉𝖽𝖺𝗍𝖾 𝖢𝗁𝖺𝗇𝗇𝖾𝗅', url=UPDATE_CHANNEL_LNK)],
+                    [InlineKeyboardButton('📊 MediaInfo', callback_data='mediainfo')]
                 ]
             msg = await client.send_cached_media(
                 chat_id=message.from_user.id,
@@ -364,7 +366,8 @@ InlineKeyboardButton('+ ADD ME TO YOUR GROUP +', url=f'http://telegram.me/{temp.
         ]
     else:
         btn = [
-            [InlineKeyboardButton('𝖴𝗉𝖽𝖺𝗍𝖾 𝖢𝗁𝖺𝗇𝗇𝖾𝗅', url=UPDATE_CHANNEL_LNK)]
+            [InlineKeyboardButton('𝖴𝗉𝖽𝖺𝗍𝖾 𝖢𝗁𝖺𝗇𝗇𝖾𝗅', url=UPDATE_CHANNEL_LNK)],
+            [InlineKeyboardButton('📊 MediaInfo', callback_data='mediainfo')]
         ]
     msg = await client.send_cached_media(
         chat_id=message.from_user.id,
@@ -1022,3 +1025,47 @@ async def reset_all_settings(client, message):
         print(f"Error Processing Reset All Settings Command: {str(e)}")
         await message.reply("<b>ᴇʀʀᴏʀ 🚫.oᴄᴄᴜʀʀᴇᴅ ᴡʜɪʟᴇ ᴅᴇʟᴇᴛɪɴɢ ɢʀᴏᴜᴘ ꜱᴇᴛᴛɪɴɢꜱ! ᴘʟᴇᴀꜱᴇ ᴛʀʏ ᴀɢᴀɪɴ ʟᴀᴛᴇʀ.</b>", quote=True)
         
+@Client.on_callback_query(filters.regex(r"^mediainfo$"))
+async def mediainfo_cb(client, query):
+    try:
+        msg = query.message
+        media = msg.video or msg.document or msg.audio
+        if not media:
+            return await query.answer("No media found.", show_alert=True)
+        name = media.file_name or "Unknown"
+        size = get_size(media.file_size)
+        mime = media.mime_type or "-"
+        upper = name.upper()
+        quality = "Unknown"
+        for q in ["2160P", "1080P", "720P", "480P", "4K", "HD", "CAM", "HDCAM"]:
+            if q in upper:
+                quality = q
+                break
+        fmt = "Unknown"
+        for f in ["WEB-DL", "WEBRIP", "HDRIP", "HDCAM", "BRRIP", "BLURAY", "HDTV"]:
+            if f in upper:
+                fmt = f
+                break
+        audio = "Unknown"
+        for a in ["DD5.1", "DD+5.1", "DTS", "AAC", "AC3", "EAC3", "ATMOS", "DD2.0"]:
+            if a in upper:
+                audio = a
+                break
+        lang = "Unknown"
+        for l in ["HINDI", "TAMIL", "TELUGU", "MALAYALAM", "KANNADA", "ENGLISH", "DUAL", "MULTI"]:
+            if l in upper:
+                lang = l
+                break
+        text = (
+            f"📊 MediaInfo\n\n"
+            f"📁 Name: {name}\n"
+            f"💾 Size: {size}\n"
+            f"🎞 Quality: {quality}\n"
+            f"📦 Format: {fmt}\n"
+            f"🔊 Audio: {audio}\n"
+            f"🗣 Language: {lang}\n"
+            f"📄 Type: {mime}"
+        )
+        await query.answer(text, show_alert=True)
+    except Exception as e:
+        await query.answer(f"Error: {e}", show_alert=True)
