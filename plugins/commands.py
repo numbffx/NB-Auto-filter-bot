@@ -1025,47 +1025,103 @@ async def reset_all_settings(client, message):
         print(f"Error Processing Reset All Settings Command: {str(e)}")
         await message.reply("<b>ᴇʀʀᴏʀ 🚫.oᴄᴄᴜʀʀᴇᴅ ᴡʜɪʟᴇ ᴅᴇʟᴇᴛɪɴɢ ɢʀᴏᴜᴘ ꜱᴇᴛᴛɪɴɢꜱ! ᴘʟᴇᴀꜱᴇ ᴛʀʏ ᴀɢᴀɪɴ ʟᴀᴛᴇʀ.</b>", quote=True)
         
-@Client.on_callback_query(filters.regex(r"^mediainfo$"))
-async def mediainfo_cb(client, query):
-    try:
-        msg = query.message
-        media = msg.video or msg.document or msg.audio
-        if not media:
-            return await query.answer("No media found.", show_alert=True)
-        name = media.file_name or "Unknown"
-        size = get_size(media.file_size)
-        mime = media.mime_type or "-"
-        upper = name.upper()
-        quality = "Unknown"
-        for q in ["2160P", "1080P", "720P", "480P", "4K", "HD", "CAM", "HDCAM"]:
-            if q in upper:
-                quality = q
-                break
-        fmt = "Unknown"
-        for f in ["WEB-DL", "WEBRIP", "HDRIP", "HDCAM", "BRRIP", "BLURAY", "HDTV"]:
-            if f in upper:
-                fmt = f
-                break
-        audio = "Unknown"
-        for a in ["DD5.1", "DD+5.1", "DTS", "AAC", "AC3", "EAC3", "ATMOS", "DD2.0"]:
-            if a in upper:
-                audio = a
-                break
-        lang = "Unknown"
-        for l in ["HINDI", "TAMIL", "TELUGU", "MALAYALAM", "KANNADA", "ENGLISH", "DUAL", "MULTI"]:
-            if l in upper:
-                lang = l
-                break
-        text = (
-            f"📊 MediaInfo\n\n"
-            f"📁 Name: {name}\n"
-            f"💾 Size: {size}\n"
-            f"🎞 Quality: {quality}\n"
-            f"📦 Format: {fmt}\n"
-            f"🔊 Audio: {audio}\n"
-            f"🗣 Language: {lang}\n"
-            f"📄 Type: {mime}"
-        )
-        await query.answer(text, show_alert=True)
-    except Exception as e:
-        await query.answer(f"Error: {e}", show_alert=True)
+import asyncio, os, json, subprocess, tempfile
+import aiohttp
+
+mediainfo_lock = asyncio.Lock()
+mediainfo_cache = {}
+
+@Client.on_callback_query(filters.regex(r"^mediainfo"))
+async def mediainfo_real(client, query):
+    async with mediainfo_lock:
+        try:
+            # File can be in this message or replied message
+            msg = query.message.reply_to_message or query.message
+            media = msg.video or msg.document or msg.audio
+            if not media:
+                return await query.answer("No media found.", show_alert=True)
+
+            file_id = media.file_id
+            if file_id in mediainfo_cache:
+                return await query.answer(mediainfo_cache[file_id], show_alert=True)
+
+            await query.answer("⏳ Reading file header...", show_alert=False)
+
+            bot_token = os.environ.get("BOT_TOKEN")
+            # 1. Get file path from Telegram
+            async with aiohttp.ClientSession() as s:
+                async with s.get(f"https://api.telegram.org/bot{bot_token}/getFile?file_id={file_id}") as r:
+                    j = await r.json()
+                    file_path = j["result"]["file_path"]
+                url = f"https://api.telegram.org/file/bot{bot_token}/{file_path}"
+                # 2. Download ONLY first 12 MB - not full file
+                headers = {"Range": "bytes=0-12582911"}
+                async with s.get(url, headers=headers) as r:
+                    data = await r.read()
+
+            tmp = os.path.join(tempfile.gettempdir(), f"{file_id}.mkv")
+            with open(tmp, "wb") as f:
+                f.write(data)
+
+            # 3. ffprobe - this is why we added ffmpeg
+            proc = subprocess.run(
+                ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", tmp],
+                capture_output=True, text=True, timeout=20
+            )
+            os.remove(tmp)
+            info = json.loads(proc.stdout)
+            
+            streams = info.get("streams", [])
+            fmt = info.get("format", {})
+
+            # Video
+            video = next((x for x in streams if x.get("codec_type")=="video"), {})
+            codec_raw = video.get("codec_name","").lower()
+            codec = {"h264":"AVC","hevc":"HEVC","av1":"AV1","vp9":"VP9"}.get(codec_raw, codec_raw.upper())
+            width = video.get("width", 0)
+            quality = f"{video.get('height',0)}p" if video.get("height") else "Unknown"
+            if width >= 3800: quality = "2160p"
+            elif width >= 1900: quality = "1080p"
+            elif width >= 1200: quality = "720p"
+            elif width >= 900: quality = "540p"
+            elif width >= 700: quality = "480p"
+
+            # Duration
+            dur_sec = float(fmt.get("duration", 0) or video.get("duration", 0) or getattr(media, "duration", 0))
+            m, s_ = divmod(int(dur_sec), 60)
+            dur = f"{m} min {s_:02d} s"
+
+            # Audio
+            audios = [x for x in streams if x.get("codec_type")=="audio"]
+            lang_map = {"eng":"English","kor":"Korean","ara":"Arabic","chi":"Chinese","zho":"Chinese","hin":"Hindi","jpn":"Japanese","fre":"French","spa":"Spanish","tha":"Thai","vie":"Vietnamese","ind":"Indonesian","mal":"Malayalam","tam":"Tamil","tel":"Telugu","und":"Undetermined"}
+            def get_lang(x):
+                return lang_map.get(x.get("tags",{}).get("language","und").lower(), x.get("tags",{}).get("language","Unknown"))
+            audio_langs = [get_lang(x) for x in audios]
+            audio_str = ", ".join(dict.fromkeys(audio_langs)) or "Unknown"
+
+            # Subtitles
+            subs = [x for x in streams if x.get("codec_type")=="subtitle"]
+            sub_langs = [get_lang(x) for x in subs]
+            sub_langs = list(dict.fromkeys(sub_langs))
+            sub_str = ", ".join(sub_langs[:5])
+            if len(sub_langs) > 5:
+                sub_str += f" ... ({len(sub_langs)} utf8)"
+            elif subs:
+                sub_str += f" ({len(sub_langs)} utf8)"
+
+            name = media.file_name or "Unknown"
+            size = f"{media.file_size/(1024*1024):.2f} MB"
+
+            text = (
+                f"📊 MediaInfo\n\n"
+                f"📁 {name}\n"
+                f"💾 {size} | {quality} | {dur}\n"
+                f"🎞 Codec: {codec}\n"
+                f"🔊 Audio: {audio_str}\n"
+                f"🈂 Subtitle: {sub_str}"
+            )
+            mediainfo_cache[file_id] = text
+            await query.answer(text, show_alert=True)
+
+        except Exception as e:
+            await query.answer(f"Error: {e}", show_alert=True)
