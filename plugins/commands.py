@@ -1043,10 +1043,8 @@ async def mediainfo_real(client, query):
 
             file_id = media.file_id
             if file_id in mediainfo_cache:
-                return await query.answer(mediainfo_cache[file_id], show_alert=True)
-
-            await query.answer("⏳ Reading file header...", show_alert=False)
-
+                return await query.message.reply_text(mediainfo_cache[file_id])
+            await query.answer()
             bot_token = os.environ.get("BOT_TOKEN")
             # 1. Get file path from Telegram
             async with aiohttp.ClientSession() as s:
@@ -1121,7 +1119,7 @@ async def mediainfo_real(client, query):
                 f"🈂 Subtitle: {sub_str}"
             )
             mediainfo_cache[file_id] = text
-            await query.answer(text, show_alert=True)
+            await query.message.reply_text(text)
 
         except Exception as e:
-            await query.answer(f"Error: {e}", show_alert=True)
+            await query.message.reply_text(f"Error: {e}")
