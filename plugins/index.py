@@ -5,7 +5,7 @@ from pyrogram import Client, filters, enums
 from pyrogram.errors import FloodWait
 from pyrogram.errors.exceptions.bad_request_400 import ChannelInvalid, ChatAdminRequired, UsernameInvalid, UsernameNotModified
 from info import ADMINS, INDEX_REQ_CHANNEL as LOG_CHANNEL
-from database.ia_filterdb import save_file, build_media_info
+from database.ia_filterdb import save_file
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from utils import temp, get_readable_time
 from math import ceil
@@ -192,9 +192,7 @@ async def index_files_to_db(lst_msg_id, chat, msg, bot):
                             continue
                         media.file_type = message.media.value
                         media.caption = message.caption
-                        # Build MediaInfo from Telegram metadata (no download needed)
-                        m_info = build_media_info(media, getattr(media, 'file_name', '') or '')
-                        save_tasks.append(save_file(media, media_info=m_info))
+                        save_tasks.append(save_file(media))
 
                     except Exception:
                         errors += 1
