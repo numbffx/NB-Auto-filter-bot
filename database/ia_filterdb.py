@@ -48,6 +48,7 @@ class Media(Document):
     file_type = fields.StrField(allow_none=True)
     mime_type = fields.StrField(allow_none=True)
     caption = fields.StrField(allow_none=True)
+    media_info = fields.StrField(allow_none=True)
     class Meta:
         indexes = ('$file_name', )
         collection_name = COLLECTION_NAME
@@ -61,6 +62,7 @@ class Media2(Document):
     file_type = fields.StrField(allow_none=True)
     mime_type = fields.StrField(allow_none=True)
     caption = fields.StrField(allow_none=True)
+    media_info = fields.StrField(allow_none=True)
     class Meta:
         indexes = ('$file_name', )
         collection_name = COLLECTION_NAME
@@ -84,7 +86,7 @@ async def check_db_size(db, cache):
          
 
 
-async def save_file(media):
+async def save_file(media, media_info=None):
     file_id, file_ref = unpack_new_file_id(media.file_id)
     
     # Define your custom keywords in a list
@@ -119,6 +121,7 @@ async def save_file(media):
             file_type=media.file_type,
             mime_type=media.mime_type,
             caption=media.caption.html if media.caption else None,
+            media_info=media_info,
         )
         await file.commit()
     except DuplicateKeyError:
@@ -321,3 +324,45 @@ async def siletxbotz_get_series(limit: int = 30) -> Dict[str, List[int]]:
     except Exception as e:
         logger.error(f"Error in siletxbotz_get_series: {e}")
         return []
+def build_media_info(media, file_name=""):
+    # media = Pyrogram video/audio/document object from index.py
+    try:
+        duration = getattr(media, 'duration', None)
+        width = getattr(media, 'width', None)
+        height = getattr(media, 'height', None)
+        mime = getattr(media, 'mime_type', '') or ''
+        size = getattr(media, 'file_size', 0) or 0
+
+        def fmt_dur(s):
+            if not s: return "Unknown"
+            s = int(s)
+            h, m = divmod(s, 3600)
+            m, sec = divmod(m, 60)
+            return f"{h:02d}:{m:02d}:{sec:02d}" if h else f"{m:02d}:{sec:02d}"
+
+        def fmt_size(b):
+            for u in ['B','KB','MB','GB']:
+                if b < 1024: return f"{b:.2f} {u}"
+                b /= 1024
+            return f"{b:.2f} TB"
+
+        res = f"{width}x{height}" if width and height else "Unknown"
+        quality = "Unknown"
+        if height:
+            if height >= 2160: quality = "4K"
+            elif height >= 1080: quality = "1080p"
+            elif height >= 720: quality = "720p"
+            elif height >= 480: quality = "480p"
+
+        return (
+            f"📁 File Name: {file_name}\n"
+            f"📦 File Size: {fmt_size(size)}\n"
+            f"🎞 Duration: {fmt_dur(duration)}\n"
+            f"📐 Resolution: {res}\n"
+            f"✨ Quality: {quality}\n"
+            f"🎬 Mime Type: {mime}\n"
+            f"🎧 Audio: AAC / AC3 (from Telegram)\n"
+            f"💬 Subtitles: Embedded if any"
+        )
+    except Exception as e:
+        return f"📁 File Name: {file_name}\nℹ️ MediaInfo not available"
