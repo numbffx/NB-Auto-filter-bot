@@ -17,6 +17,14 @@ class Database:
         self.verify_id = self.db.verify_id 
         self.codes = self.db.codes
         self.connection = self.db.connections
+    async def create_indexes(self):
+        await self.col.create_index("id")
+        await self.grp.create_index("id")
+        await self.users.create_index("id")
+        await self.users.create_index("expiry_time")
+        await self.misc.create_index("user_id")
+        await self.verify_id.create_index([("user_id", 1), ("hash", 1)])
+        await self.connection.create_index("_id")
 
     async def find_join_req(self, id, chnl):
         chnl = str(chnl)
