@@ -27,6 +27,8 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 processed_movies = set()
+_CUSTOM_KEYWORDS = ["_", "Adrama_lovers", "DramaPz", "DA_Rips", "ADL_Drama", "KDL", "ADL", "KncKorean", "YDF", "The_request_group", "The_Drama_arena", "RFT", "kdramaforyouall"]
+_KEYWORDS_PATTERN = "|".join(re.escape(k) for k in _CUSTOM_KEYWORDS)
 
 MONGODB_SIZE_LIMIT = (512 * 1024 * 1024) - (80 * 1024 * 1024) 
 
@@ -87,16 +89,12 @@ async def check_db_size(db, cache):
 async def save_file(media):
     file_id, file_ref = unpack_new_file_id(media.file_id)
     
-    # Define your custom keywords in a list
-    custom_keywords = ["_", "Adrama_lovers", "DramaPz", "DA_Rips", "ADL_Drama", "KDL", "ADL", "KncKorean", "YDF", "The_request_group", "The_Drama_arena", "RFT", "kdramaforyouall"]
 
     # Step 1: Remove special characters and replace with a space
     file_name = re.sub(r"[@\-\.#+$%^*()~`,;:\"?/<>\[\]{}=|\\]", " ", str(media.file_name))
 
     # Step 2: Remove the custom keywords
-    # Join the keywords with '|' to create an 'OR' pattern
-    keywords_pattern = "|".join(re.escape(keyword) for keyword in custom_keywords)
-    file_name = re.sub(keywords_pattern, " ", file_name, flags=re.IGNORECASE)
+    file_name = re.sub(_KEYWORDS_PATTERN, " ", file_name)
 
     # Step 3: Clean up multiple spaces and strip leading/trailing spaces
     file_name = re.sub(r"\s+", " ", file_name).strip()    
