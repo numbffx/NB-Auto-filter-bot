@@ -25,12 +25,10 @@ from Lucia.util.file_properties import get_name, get_hash, get_media_file_size
 from database.topdb import silentdb
 import requests
 import string
-import tracemalloc
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.ERROR)
 
-tracemalloc.start()
 
 TIMEZONE = "Asia/Kolkata"
 BUTTON = {}
