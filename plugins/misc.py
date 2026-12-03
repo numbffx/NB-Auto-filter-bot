@@ -58,9 +58,6 @@ async def who_is(client, message):
     status_message = await message.reply_text(
         "`Fetching user info...`"
     )
-    await status_message.edit(
-        "`Processing user info...`"
-    )
     from_user = None
     from_user_id, _ = extract_user(message)
     try:
