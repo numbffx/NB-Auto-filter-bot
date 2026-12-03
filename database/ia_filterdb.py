@@ -166,15 +166,20 @@ async def get_search_results(chat_id, query, file_type=None, max_results=10, off
     if max_results % 2 != 0:
         logger.info(f"Since max_results Is An Odd Number ({max_results}), Bot Will Use {max_results + 1} As max_results To Make It Even.")
         max_results += 1
-    cursor1 = Media.find(filter).sort('$natural', -1).skip(offset).limit(max_results)
-    files1 = await cursor1.to_list(length=max_results)
+        # Fetch extra files so DramaClan files hiding deeper can come to front
+    fetch_limit = max_results * 5
+    cursor1 = Media.find(filter).sort('$natural', -1).limit(fetch_limit)
+    files1 = await cursor1.to_list(length=fetch_limit)
     if MULTIPLE_DB:
-        remaining_results = max_results - len(files1)
-        cursor2 = Media2.find(filter).sort('$natural', -1).skip(offset).limit(remaining_results)
-        files2 = await cursor2.to_list(length=remaining_results)
-        files = files1 + files2
+        cursor2 = Media2.find(filter).sort('$natural', -1).limit(fetch_limit)
+        files2 = await cursor2.to_list(length=fetch_limit)
+        all_files = files1 + files2
     else:
-        files = files1
+        all_files = files1
+    # --- DRAMA CLAN FILES FIRST ---
+    all_files = sorted(all_files, key=lambda f: 0 if "dramaclan" in f.file_name.lower() else 1)
+    # Apply pagination after sorting
+    files = all_files[offset:offset + max_results]
     next_offset = offset + len(files)
     if next_offset >= total_results:
         next_offset = ''
