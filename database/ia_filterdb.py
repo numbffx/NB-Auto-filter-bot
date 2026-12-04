@@ -452,10 +452,8 @@ async def siletxbotz_get_series(limit: int = 30) -> Dict[str, List[int]]:
                 title = await silentxbotz_clean_title(match.group(1), is_series=True)
                 season = int(match.group(2) or match.group(3) or match.group(4))
                 grouped[title].append(season)
-        return {title: sorted(set(seasons))[:10] for title, seasons in grouped.items() if seasons}
-        except Exception as e:
-        logger.error(f"Error in siletxbotz_get_series: {e}")
-        return []
+            return {title: sorted(set(seasons))[:10] for title, seasons in grouped.items() if seasons}
+    except Exception as e: logger.error(f"Error in siletxbotz_get_series: {e}"); return []
 
 def truncate_title(filename):
     try:
