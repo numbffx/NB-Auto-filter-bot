@@ -48,6 +48,7 @@ class Media(Document):
     file_type = fields.StrField(allow_none=True)
     mime_type = fields.StrField(allow_none=True)
     caption = fields.StrField(allow_none=True)
+    media_info = fields.StrField(allow_none=True)
     class Meta:
         indexes = ('$file_name', )
         collection_name = COLLECTION_NAME
@@ -61,6 +62,7 @@ class Media2(Document):
     file_type = fields.StrField(allow_none=True)
     mime_type = fields.StrField(allow_none=True)
     caption = fields.StrField(allow_none=True)
+    media_info = fields.StrField(allow_none=True)
     class Meta:
         indexes = ('$file_name', )
         collection_name = COLLECTION_NAME
@@ -84,7 +86,7 @@ async def check_db_size(db, cache):
          
 
 
-async def save_file(media):
+async def save_file(media, media_info=None):
     file_id, file_ref = unpack_new_file_id(media.file_id)
     
     # Define your custom keywords in a list
@@ -119,6 +121,7 @@ async def save_file(media):
             file_type=media.file_type,
             mime_type=media.mime_type,
             caption=media.caption.html if media.caption else None,
+            media_info=media_info,
         )
         await file.commit()
     except DuplicateKeyError:
@@ -277,6 +280,92 @@ async def silentxbotz_clean_title(filename: str, is_series: bool = False) -> str
                 season = season_match.group(2) or season_match.group(3) or season_match.group(4)
                 title = re.sub(r"[._\-\[\]@()]+", " ", title).strip().title()
                 return f"{title} S{int(season):02}"
+        return re.sub(r"[._\-\[\]@()]+", " ", filename).strip().title()
+    except Exception as e:
+        logger.error(f"Error in truncate_title: {e}")
+        return filename
+        
+async def siletxbotz_get_movies(limit: int = 20) -> List[str]:
+    try:
+        cursor = await siletxbotz_fetch_media(limit * 2)
+        results = set()
+        pattern = r"(?:s\d{1,2}|season\s*\d+|season\d+)(?:\s*combined)?(?:e\d{1,2}|episode\s*\d+)?\b"
+        for file in cursor:
+            file_name = getattr(file, "file_name", "")
+            caption = getattr(file, "caption", "")
+            if not (re.search(pattern, file_name, re.IGNORECASE) or re.search(pattern, caption, re.IGNORECASE)):
+                title = await silentxbotz_clean_title(file_name)
+                results.add(title)
+            if len(results) >= limit:
+                break
+        return sorted(list(results))[:limit]
+    except Exception as e:
+        logger.error(f"Error in siletxbotz_get_movies: {e}")
+        return []
+
+async def siletxbotz_get_series(limit: int = 30) -> Dict[str, List[int]]:
+    try:
+        cursor = await siletxbotz_fetch_media(limit * 5)
+        grouped = defaultdict(list)
+        pattern = r"(.*?)(?:S(\d{1,2})|Season\s*(\d+)|Season(\d+))(?:\s*Combined)?(?:E(\d{1,2})|Episode\s*(\d+))?\b"
+        for file in cursor:
+            file_name = getattr(file, "file_name", "")
+            caption = getattr(file, "caption", "")
+            match = None
+            if file_name:
+                match = re.search(pattern, file_name, re.IGNORECASE)
+            if not match and caption:
+                match = re.search(pattern, caption, re.IGNORECASE)
+            if match:
+                title = await silentxbotz_clean_title(match.group(1), is_series=True)
+                season = int(match.group(2) or match.group(3) or match.group(4))
+                grouped[title].append(season)
+        return {title: sorted(set(seasons))[:10] for title, seasons in grouped.items() if seasons}
+    except Exception as e:
+        logger.error(f"Error in siletxbotz_get_series: {e}")
+        return []
+def build_media_info(media, file_name=""):
+    # media = Pyrogram video/audio/document object from index.py
+    try:
+        duration = getattr(media, 'duration', None)
+        width = getattr(media, 'width', None)
+        height = getattr(media, 'height', None)
+        mime = getattr(media, 'mime_type', '') or ''
+        size = getattr(media, 'file_size', 0) or 0
+
+        def fmt_dur(s):
+            if not s: return "Unknown"
+            s = int(s)
+            h, m = divmod(s, 3600)
+            m, sec = divmod(m, 60)
+            return f"{h:02d}:{m:02d}:{sec:02d}" if h else f"{m:02d}:{sec:02d}"
+
+        def fmt_size(b):
+            for u in ['B','KB','MB','GB']:
+                if b < 1024: return f"{b:.2f} {u}"
+                b /= 1024
+            return f"{b:.2f} TB"
+
+        res = f"{width}x{height}" if width and height else "Unknown"
+        quality = "Unknown"
+        if height:
+            if height >= 2160: quality = "4K"
+            elif height >= 1080: quality = "1080p"
+            elif height >= 720: quality = "720p"
+            elif height >= 480: quality = "480p"
+
+        return (
+            f"📁 File Name: {file_name}\n"
+            f"📦 File Size: {fmt_size(size)}\n"
+            f"🎞 Duration: {fmt_dur(duration)}\n"
+            f"📐 Resolution: {res}\n"
+            f"✨ Quality: {quality}\n"
+            f"🎬 Mime Type: {mime}\n"
+            f"🎧 Audio: AAC / AC3 (from Telegram)\n"
+            f"💬 Subtitles: Embedded if any"
+        )
+    except Exception as e:
+        return f"📁 File Name: {file_name}\nℹ️ MediaInfo not available"         return f"{title} S{int(season):02}"
         return re.sub(r"[._\-\[\]@()]+", " ", filename).strip().title()
     except Exception as e:
         logger.error(f"Error in truncate_title: {e}")
