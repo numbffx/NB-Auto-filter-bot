@@ -365,7 +365,7 @@ def build_media_info(media, file_name=""):
             f"💬 Subtitles: Embedded if any"
         )
     except Exception as e:
-        return f"📁 File Name: {file_name}\nℹ️ MediaInfo not available"         return f"{title} S{int(season):02}"
+        return f"📁 File Name: {file_name}\nℹ️ MediaInfo not available"
 def truncate_title(filename):
     try:
         return re.sub(r"[._\-\[\]@()]+", " ", filename).strip().title()
