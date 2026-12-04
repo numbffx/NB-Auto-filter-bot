@@ -455,9 +455,16 @@ async def siletxbotz_get_series(limit: int = 30) -> Dict[str, List[int]]:
         return {title: sorted(set(seasons))[:10] for title, seasons in grouped.items() if seasons}
     except Exception as e:
         logger.error(f"Error in siletxbotz_get_series: {e}")
-        return []or season_match.group(4)
-                title = re.sub(r"[._\-\[\]@()]+", " ", title).strip().title()
-                return f"{title} S{int(season):02}"
+            return []
+
+def truncate_title(filename):
+    try:
+        season_match = re.search(r"(?i)(.*?)[._\-\s]*[Ss](\d+)", filename)
+        if season_match:
+            season = season_match.group(2)
+            title = filename[:season_match.start()].strip() or season_match.group(1)
+            title = re.sub(r"[._\-\[\]@()]+", " ", title).strip().title()
+            return f"{title} S{int(season):02}"
         return re.sub(r"[._\-\[\]@()]+", " ", filename).strip().title()
     except Exception as e:
         logger.error(f"Error in truncate_title: {e}")
