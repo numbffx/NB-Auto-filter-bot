@@ -366,6 +366,8 @@ def build_media_info(media, file_name=""):
         )
     except Exception as e:
         return f"📁 File Name: {file_name}\nℹ️ MediaInfo not available"         return f"{title} S{int(season):02}"
+def truncate_title(filename):
+    try:
         return re.sub(r"[._\-\[\]@()]+", " ", filename).strip().title()
     except Exception as e:
         logger.error(f"Error in truncate_title: {e}")
