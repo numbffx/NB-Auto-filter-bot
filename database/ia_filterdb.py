@@ -320,6 +320,50 @@ async def siletxbotz_get_series(limit: int = 30) -> Dict[str, List[int]]:
         return {title: sorted(set(seasons))[:10] for title, seasons in grouped.items() if seasons}
     except Exception as e:
         logger.error(f"Error in siletxbotz_get_series: {e}")
+        return []         return f"{title} S{int(season):02}"
+        return re.sub(r"[._\-\[\]@()]+", " ", filename).strip().title()
+    except Exception as e:
+        logger.error(f"Error in truncate_title: {e}")
+        return filename
+        
+async def siletxbotz_get_movies(limit: int = 20) -> List[str]:
+    try:
+        cursor = await siletxbotz_fetch_media(limit * 2)
+        results = set()
+        pattern = r"(?:s\d{1,2}|season\s*\d+|season\d+)(?:\s*combined)?(?:e\d{1,2}|episode\s*\d+)?\b"
+        for file in cursor:
+            file_name = getattr(file, "file_name", "")
+            caption = getattr(file, "caption", "")
+            if not (re.search(pattern, file_name, re.IGNORECASE) or re.search(pattern, caption, re.IGNORECASE)):
+                title = await silentxbotz_clean_title(file_name)
+                results.add(title)
+            if len(results) >= limit:
+                break
+        return sorted(list(results))[:limit]
+    except Exception as e:
+        logger.error(f"Error in siletxbotz_get_movies: {e}")
+        return []
+
+async def siletxbotz_get_series(limit: int = 30) -> Dict[str, List[int]]:
+    try:
+        cursor = await siletxbotz_fetch_media(limit * 5)
+        grouped = defaultdict(list)
+        pattern = r"(.*?)(?:S(\d{1,2})|Season\s*(\d+)|Season(\d+))(?:\s*Combined)?(?:E(\d{1,2})|Episode\s*(\d+))?\b"
+        for file in cursor:
+            file_name = getattr(file, "file_name", "")
+            caption = getattr(file, "caption", "")
+            match = None
+            if file_name:
+                match = re.search(pattern, file_name, re.IGNORECASE)
+            if not match and caption:
+                match = re.search(pattern, caption, re.IGNORECASE)
+            if match:
+                title = await silentxbotz_clean_title(match.group(1), is_series=True)
+                season = int(match.group(2) or match.group(3) or match.group(4))
+                grouped[title].append(season)
+        return {title: sorted(set(seasons))[:10] for title, seasons in grouped.items() if seasons}
+    except Exception as e:
+        logger.error(f"Error in siletxbotz_get_series: {e}")
         return []or season_match.group(4)
                 title = re.sub(r"[._\-\[\]@()]+", " ", title).strip().title()
                 return f"{title} S{int(season):02}"
