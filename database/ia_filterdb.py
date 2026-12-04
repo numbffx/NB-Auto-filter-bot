@@ -27,8 +27,6 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 processed_movies = set()
-_CUSTOM_KEYWORDS = ["_", "Adrama_lovers", "DramaPz", "DA_Rips", "ADL_Drama", "KDL", "ADL", "KncKorean", "YDF", "The_request_group", "The_Drama_arena", "RFT", "kdramaforyouall"]
-_KEYWORDS_PATTERN = "|".join(re.escape(k) for k in _CUSTOM_KEYWORDS)
 
 MONGODB_SIZE_LIMIT = (512 * 1024 * 1024) - (80 * 1024 * 1024) 
 
@@ -89,12 +87,16 @@ async def check_db_size(db, cache):
 async def save_file(media):
     file_id, file_ref = unpack_new_file_id(media.file_id)
     
+    # Define your custom keywords in a list
+    custom_keywords = ["_", "Adrama_lovers", "DramaPz", "DA_Rips", "ADL_Drama", "KDL", "ADL", "KncKorean", "YDF", "The_request_group", "The_Drama_arena", "RFT", "kdramaforyouall"]
 
     # Step 1: Remove special characters and replace with a space
     file_name = re.sub(r"[@\-\.#+$%^*()~`,;:\"?/<>\[\]{}=|\\]", " ", str(media.file_name))
 
     # Step 2: Remove the custom keywords
-    file_name = re.sub(_KEYWORDS_PATTERN, " ", file_name)
+    # Join the keywords with '|' to create an 'OR' pattern
+    keywords_pattern = "|".join(re.escape(keyword) for keyword in custom_keywords)
+    file_name = re.sub(keywords_pattern, " ", file_name, flags=re.IGNORECASE)
 
     # Step 3: Clean up multiple spaces and strip leading/trailing spaces
     file_name = re.sub(r"\s+", " ", file_name).strip()    
@@ -164,20 +166,15 @@ async def get_search_results(chat_id, query, file_type=None, max_results=10, off
     if max_results % 2 != 0:
         logger.info(f"Since max_results Is An Odd Number ({max_results}), Bot Will Use {max_results + 1} As max_results To Make It Even.")
         max_results += 1
-        # Fetch extra files so DramaClan files hiding deeper can come to front
-    fetch_limit = max_results * 5
-    cursor1 = Media.find(filter).sort('$natural', -1).limit(fetch_limit)
-    files1 = await cursor1.to_list(length=fetch_limit)
+    cursor1 = Media.find(filter).sort('$natural', -1).skip(offset).limit(max_results)
+    files1 = await cursor1.to_list(length=max_results)
     if MULTIPLE_DB:
-        cursor2 = Media2.find(filter).sort('$natural', -1).limit(fetch_limit)
-        files2 = await cursor2.to_list(length=fetch_limit)
-        all_files = files1 + files2
+        remaining_results = max_results - len(files1)
+        cursor2 = Media2.find(filter).sort('$natural', -1).skip(offset).limit(remaining_results)
+        files2 = await cursor2.to_list(length=remaining_results)
+        files = files1 + files2
     else:
-        all_files = files1
-    # --- DRAMA CLAN FILES FIRST ---
-    all_files = sorted(all_files, key=lambda f: 0 if "dramaclan" in f.file_name.lower() else 1)
-    # Apply pagination after sorting
-    files = all_files[offset:offset + max_results]
+        files = files1
     next_offset = offset + len(files)
     if next_offset >= total_results:
         next_offset = ''
@@ -278,6 +275,52 @@ async def silentxbotz_clean_title(filename: str, is_series: bool = False) -> str
             if season_match:
                 title = season_match.group(1).strip()
                 season = season_match.group(2) or season_match.group(3) or season_match.group(4)
+                title = re.sub(r"[._\-\[\]@()]+", " ", title).strip().title()
+                return f"{title} S{int(season):02}"
+        return re.sub(r"[._\-\[\]@()]+", " ", filename).strip().title()
+    except Exception as e:
+        logger.error(f"Error in truncate_title: {e}")
+        return filename
+        
+async def siletxbotz_get_movies(limit: int = 20) -> List[str]:
+    try:
+        cursor = await siletxbotz_fetch_media(limit * 2)
+        results = set()
+        pattern = r"(?:s\d{1,2}|season\s*\d+|season\d+)(?:\s*combined)?(?:e\d{1,2}|episode\s*\d+)?\b"
+        for file in cursor:
+            file_name = getattr(file, "file_name", "")
+            caption = getattr(file, "caption", "")
+            if not (re.search(pattern, file_name, re.IGNORECASE) or re.search(pattern, caption, re.IGNORECASE)):
+                title = await silentxbotz_clean_title(file_name)
+                results.add(title)
+            if len(results) >= limit:
+                break
+        return sorted(list(results))[:limit]
+    except Exception as e:
+        logger.error(f"Error in siletxbotz_get_movies: {e}")
+        return []
+
+async def siletxbotz_get_series(limit: int = 30) -> Dict[str, List[int]]:
+    try:
+        cursor = await siletxbotz_fetch_media(limit * 5)
+        grouped = defaultdict(list)
+        pattern = r"(.*?)(?:S(\d{1,2})|Season\s*(\d+)|Season(\d+))(?:\s*Combined)?(?:E(\d{1,2})|Episode\s*(\d+))?\b"
+        for file in cursor:
+            file_name = getattr(file, "file_name", "")
+            caption = getattr(file, "caption", "")
+            match = None
+            if file_name:
+                match = re.search(pattern, file_name, re.IGNORECASE)
+            if not match and caption:
+                match = re.search(pattern, caption, re.IGNORECASE)
+            if match:
+                title = await silentxbotz_clean_title(match.group(1), is_series=True)
+                season = int(match.group(2) or match.group(3) or match.group(4))
+                grouped[title].append(season)
+        return {title: sorted(set(seasons))[:10] for title, seasons in grouped.items() if seasons}
+    except Exception as e:
+        logger.error(f"Error in siletxbotz_get_series: {e}")
+        return []or season_match.group(4)
                 title = re.sub(r"[._\-\[\]@()]+", " ", title).strip().title()
                 return f"{title} S{int(season):02}"
         return re.sub(r"[._\-\[\]@()]+", " ", filename).strip().title()
