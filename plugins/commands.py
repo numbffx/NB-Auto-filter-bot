@@ -147,9 +147,9 @@ InlineKeyboardButton('+ ADD ME TO YOUR GROUP +', url=f'http://telegram.me/{temp.
     if len(message.command) == 2 and message.command[1].startswith('getfile'):
         movies = message.command[1].split("-", 1)[1] 
         movie = movies.replace('-',' ')
-        message.text = movie 
-        await auto_filter(client, message) 
-        return
+            message.text = movie
+    await auto_filter(client, message, exact=True)
+    return
             
     data = message.command[1]
     try:
