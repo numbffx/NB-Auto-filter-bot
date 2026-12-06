@@ -586,8 +586,6 @@ async def delete(bot, message):
         msg = await message.reply("Pʀᴏᴄᴇssɪɴɢ...⏳", quote=True)
     else:
         await message.reply('Rᴇᴘʟʏ ᴛᴏ ғɪʟᴇ ᴡɪᴛʜ /delete ᴡʜɪᴄʜ ʏᴏᴜ ᴡᴀɴᴛ ᴛᴏ ᴅᴇʟᴇᴛᴇ', quote=True)
-      - {e}")
-        print(f"Error In Fsub :- {e}")
         
     user_id = m.from_user.id
     if not await db.has_premium_access(user_id):
